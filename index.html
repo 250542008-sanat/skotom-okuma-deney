@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Göz Takipli Okuma Yardımı Araştırma Prototipi (Yerel)</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / Experiment Setup & Tracking Status -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="brand-title">Skotom Okuma Prototipi</span>
+        <label class="inline-field" title="Katılımcı kodu (örn. K01, K02)">
+          <span>Katılımcı</span>
+          <input id="participantIdInput" type="text" value="K01" maxlength="12" autocomplete="off" />
+        </label>
+        <div class="segmented" role="group" aria-label="Çalışma modu">
+          <button id="flowExperimentBtn" class="seg-btn active" type="button">Deney Akışı (4 Koşul)</button>
+          <button id="flowFreeBtn" class="seg-btn" type="button">Serbest / Alıştırma</button>
+        </div>
+        <span id="lockBadge" class="badge badge-neutral hidden" title="Deney sırasında ayarlar kayırmayı önlemek için kilitlidir">🔒 Protokol Kilitli</span>
+      </div>
+
+      <div class="tracking-group">
+        <button id="cameraToggleBtn" class="btn btn-primary" type="button">Kamerayı Başlat</button>
+        <button id="calibrateBtn" class="btn btn-accent" type="button" disabled>9+4 Kalibrasyon</button>
+        <button id="mouseModeBtn" class="btn btn-toggle active" type="button" title="Kamera yokken geliştirici fare takibi (geçersiz deney kaydı)">Geliştirici Fare</button>
+        <span id="validationBadge" class="badge badge-neutral" title="4 noktalı doğrulama hatası (eşik: skotom yarıçapının ≤%65'i)">Hata: --</span>
+        <span id="trackingBadge" class="badge badge-mouse" title="CSV Kaydına Yazılacak Gerçek Takip Kaynağı">Takip: Mouse</span>
+        <span id="latencyBadge" class="badge badge-fps" title="Ölçülen gerçek MediaPipe çıkarım süresi">Gecikme: --</span>
+        <span id="fpsBadge" class="badge badge-fps">0 FPS</span>
+      </div>
+    </header>
+
+    <!-- Secondary Control Strip -->
+    <section class="control-strip">
+      <div class="control-cluster">
+        <span class="control-label">Koşul</span>
+        <div id="conditionBtns" class="pill-group" role="group" aria-label="Deney koşulu">
+          <button data-mode="0" class="pill-btn active" type="button">0 Normal</button>
+          <button data-mode="1" class="pill-btn" type="button">1 Skotom Yok</button>
+          <button data-mode="2" class="pill-btn" type="button">2 Büyüteç</button>
+          <button data-mode="3" class="pill-btn" type="button">3 PRL Açma</button>
+        </div>
+        <span id="flowStepBadge" class="step-pill">Adım 1/4</span>
+      </div>
+
+      <div class="control-cluster">
+        <span class="control-label">PRL Yönü</span>
+        <div id="prlBtns" class="pill-group" role="group" aria-label="PRL yönü">
+          <button data-dir="0" class="pill-btn active" type="button">Üst</button>
+          <button data-dir="1" class="pill-btn" type="button">Alt</button>
+          <button data-dir="2" class="pill-btn" type="button">Sol</button>
+          <button data-dir="3" class="pill-btn" type="button">Sağ</button>
+        </div>
+      </div>
+
+      <div class="control-cluster">
+        <label class="inline-field" for="zoomSelect" title="Mode 2 büyüteç büyütme oranı">
+          <span>Zoom</span>
+          <select id="zoomSelect">
+            <option value="1.6">1.6x</option>
+            <option value="2.0" selected>2.0x</option>
+            <option value="2.5">2.5x</option>
+          </select>
+        </label>
+
+        <label class="slider-field" for="radiusSlider">
+          <span class="control-label">Skotom</span>
+          <input id="radiusSlider" type="range" min="0.06" max="0.22" step="0.005" value="0.13" />
+          <span id="radiusValue" class="mono-val">%13</span>
+        </label>
+
+        <label class="check-field" for="contrastToggle">
+          <input id="contrastToggle" type="checkbox" />
+          <span>Kontrast+</span>
+        </label>
+
+        <label id="passageSelectWrap" class="inline-field hidden" for="passageSelect">
+          <span>Metin</span>
+          <select id="passageSelect"></select>
+        </label>
+      </div>
+    </section>
+
+    <!-- Slim Dedicated Status Strip (keeps 100% of WebGL canvas unobstructed) -->
+    <div class="status-strip">
+      <span id="stagePassageLabel" class="passage-label">Metin gizli</span>
+      <div id="stageStatusPill" class="stage-status">
+        Hazır — Metin gizli. Başlatmak için <strong>Boşluk</strong> tuşuna basın
+      </div>
+      <div id="practiceBanner" class="practice-banner hidden">
+        Alıştırma Modu — Deney verisine kaydedilmez
+      </div>
+    </div>
+
+    <!-- Main WebGL Reading Stage -->
+    <main class="stage-wrap">
+      <canvas id="glCanvas"></canvas>
+
+      <div id="webcamPip" class="webcam-pip hidden">
+        <video id="webcamVideo" autoplay playsinline muted></video>
+        <div id="faceStatusDot" class="face-dot"></div>
+      </div>
+    </main>
+
+    <!-- Footer Measurement & Data Controls -->
+    <footer class="footer-bar">
+      <div class="metrics-group">
+        <div class="metric-box">
+          <span class="metric-k">Süre</span>
+          <span id="timerVal" class="metric-v">0.00 sn</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-k">Hata</span>
+          <span id="errorVal" class="metric-v">0</span>
+          <div class="err-btns">
+            <button id="errPlusBtn" class="mini-btn" type="button" title="Hata +1 (E)">+1 (E)</button>
+            <button id="errMinusBtn" class="mini-btn" type="button" title="Hata -1 (Shift+E)">-1</button>
+          </div>
+        </div>
+        <div class="metric-box">
+          <span class="metric-k">Net WPM</span>
+          <span id="wpmVal" class="metric-v accent-text">0.0</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-k">Doğruluk</span>
+          <span id="accVal" class="metric-v">100.0%</span>
+        </div>
+        <div class="metric-box" title="Anlık yüz/göz takip sürekliliği (geçerli kayıt eşiği: ≥%85, maks kopma ≤1500 ms)">
+          <span class="metric-k">Takip %</span>
+          <span id="uptimeVal" class="metric-v">--</span>
+        </div>
+      </div>
+
+      <div class="actions-group">
+        <button id="startStopBtn" class="btn btn-primary" type="button">Oturumu Kilitle &amp; Başlat (Boşluk)</button>
+        <button id="resetTrialBtn" class="btn" type="button">Tekrarla (R)</button>
+        <button id="unlockSessionBtn" class="btn hidden" type="button">Oturumu Sıfırla</button>
+        <button id="nextStepBtn" class="btn btn-accent" type="button" disabled>Sonraki Adım →</button>
+        <button id="toggleLogBtn" class="btn" type="button">Kayıtlar (<span id="logCount">0</span>)</button>
+        <button id="exportCsvBtn" class="btn" type="button">CSV İndir</button>
+        <button id="exportJsonBtn" class="btn" type="button">JSON İndir</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Collapsible Results Log Drawer (Tabbed: Trials & 10x Calibration Tests) -->
+  <aside id="logDrawer" class="log-drawer hidden" aria-label="Kaydedilen deney ve kalibrasyon sonuçları">
+    <div class="log-header">
+      <div class="log-title">
+        <div class="segmented" role="tablist" aria-label="Kayıt sekmesi">
+          <button id="tabTrialsBtn" class="seg-btn active" type="button" role="tab" aria-selected="true">Deney Kayıtları (<span id="tabTrialsCount">0</span>)</button>
+          <button id="tabCalibBtn" class="seg-btn" type="button" role="tab" aria-selected="false">Kalibrasyon Testleri (<span id="tabCalibCount">0</span>)</button>
+        </div>
+        <span id="logSummary" class="muted">0 kayıt</span>
+      </div>
+      <div class="log-header-actions">
+        <button id="exportCalibCsvBtn" class="btn hidden" type="button">Kalib. CSV İndir</button>
+        <button id="clearLogsBtn" class="btn btn-danger" type="button">Tümünü Sil</button>
+        <button id="closeLogBtn" class="btn" type="button">Kapat</button>
+      </div>
+    </div>
+    <div id="trialsTableWrap" class="log-table-wrap">
+      <table class="log-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Katılımcı</th>
+            <th>Sıra</th>
+            <th>Koşul</th>
+            <th>PRL</th>
+            <th>Zoom</th>
+            <th>Metin</th>
+            <th>Süre (sn)</th>
+            <th>Hata</th>
+            <th>Net WPM</th>
+            <th>Anlama</th>
+            <th>Takip</th>
+            <th>Takip %</th>
+            <th>Hata/Skotom</th>
+            <th>Geçerlilik</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="logTableBody"></tbody>
+      </table>
+    </div>
+    <div id="calibTableWrap" class="log-table-wrap hidden">
+      <table class="log-table">
+        <thead>
+          <tr>
+            <th>Test</th>
+            <th>Tarih</th>
+            <th>Hata (px)</th>
+            <th>Hata (%)</th>
+            <th>Skotom (px)</th>
+            <th>Sınır (px)</th>
+            <th>Oran (H/R)</th>
+            <th>Sonuç</th>
+            <th>Gecikme (ms)</th>
+            <th>Delegate</th>
+            <th>Ekran</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="calibTableBody"></tbody>
+      </table>
+    </div>
+  </aside>
+
+  <!-- Post-Trial Comprehension Check Modal -->
+  <div id="compModal" class="calib-overlay hidden" role="dialog" aria-modal="true" aria-label="Anlama kontrolü">
+    <div class="comp-card">
+      <div class="comp-kicker" id="compKicker">Anlama Kontrolü</div>
+      <h2 id="compQuestion">Soru yükleniyor...</h2>
+      <div id="compOptions" class="comp-options"></div>
+      <p class="comp-hint">Seçmek için tıklayın veya klavyeden <strong>1</strong>, <strong>2</strong>, <strong>3</strong> tuşuna basın.</p>
+    </div>
+  </div>
+
+  <!-- Fullscreen Calibration & Validation Overlay -->
+  <div id="calibOverlay" class="calib-overlay hidden" role="dialog" aria-modal="true" aria-label="Göz kalibrasyonu ve doğrulama">
+    <div class="calib-hud">
+      <div id="calibPhaseTitle" class="calib-phase">Kalibrasyon 1 / 9</div>
+      <div id="calibInstruction" class="calib-sub">Kırmızı noktaya başınızı sabit tutarak odaklanın</div>
+      <div id="calibFaceWarning" class="calib-warn hidden"></div>
+      <button id="calibCancelBtn" class="btn calib-cancel" type="button">İptal</button>
+    </div>
+
+    <div id="calibTarget" class="calib-target" aria-hidden="true">
+      <div class="calib-ring" id="calibRing"></div>
+      <div class="calib-dot"></div>
+    </div>
+
+    <div id="calibResultCard" class="calib-result hidden">
+      <h2 id="calibResultTitle">Doğrulama Tamamlandı</h2>
+      <div class="calib-metrics">
+        <div>
+          <span class="metric-k">Ortalama Hata</span>
+          <strong id="calibErrPx">-- px</strong>
+        </div>
+        <div>
+          <span class="metric-k">Hata / Skotom Yarıçapı</span>
+          <strong id="calibErrRatio">--</strong>
+        </div>
+      </div>
+      <div class="calib-sub-metric" id="calibSubMeta">--</div>
+      <div class="calib-progress-note" id="calibProgressNote"></div>
+      <p id="calibResultNote" class="calib-note"></p>
+      <div class="calib-result-actions">
+        <button id="calibRetryBtn" class="btn" type="button">Yeniden Kalibre Et</button>
+        <button id="calibContinueBtn" class="btn btn-primary" type="button">Devam Et</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
