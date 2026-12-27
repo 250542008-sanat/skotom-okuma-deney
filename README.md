@@ -60,8 +60,8 @@ Erişilebilir bir araçta yüksek donanım maliyeti kullanıcıların çoğunu d
 - **Ekran Açı Kalibrasyonu:** Standart kredi kartı (`8.56 cm`) ölçek çubuğu + izleme mesafesi (`55 cm`) ile `px/derece` ve `5°` kayma hesabı (`localStorage`'a kaydedilir).
 - **7 Adımlı Dengeli Protokol:**
   - Adım 1: `Normal` (merkezi referans, `M7`) — başlangıç akış hızını otomatik `Normal × 0.65` (`90–160 WPM`) bandına ayarlar (`↑`/`↓` ile canlı ±15 WPM değişebilir).
-  - Adım 2–7: 3 eksantrik koşul için 6 tam permütasyonlu dengeleme × 2 farklı metin (`M1–M6`, **82–93 kelime/metin** — `M1`: 93, `M2`: 91, `M3`: 87, `M4`: 88, `M5`: 82, `M6`: 87, `M7`: 85, yedek `M8`: 84; alıştırma `P1`: 41, `P2`: 43).
-- **Anlama Kontrolü:** Her metin için genel kültürle tahmin edilmesi zor, somut ayrıntı soran **3 adet 4 şıklı (%25 rastgele şans)** olgusal soru (24 soruda doğru şık dağılımı: `0→6, 1→6, 2→8, 3→4`).
+  - Adım 2–7: 3 eksantrik koşul için 6 tam permütasyonlu dengeleme × 2 farklı metin (`M1–M6`, **95–98 kelime/metin**; yedek `M8`; alıştırma `P1`: 41, `P2`: 43).
+- **Anlama Kontrolü:** Her metin için genel kültürle tahmin edilmesi zor, somut ayrıntı soran **3 adet 4 şıklı (%25 rastgele şans)** olgusal soru (24 soruda tam dengeli doğru şık dağılımı: `[6, 6, 6, 6]`).
 - **Merkez Fiksasyon İkili Görevi:** Eksantrik modlarda merkezdeki `+` üzerinde rastgele aralıklarla (`3.6–6.0 sn`) kırmızı nokta yanar; katılımcı **`F`** tuşuna basar.
 - **Kapatılan 3 Tekrar-Okuma Açığı:**
   1. Süre öncesi/sonrası metin `+` maskesiyle gizlenir.
@@ -82,7 +82,7 @@ Bu bölüm kasıtlı olarak eksiksiz yazılmıştır:
 5. **Akış hızı yanlılığı riski:** `RSVP` ve `Kayan_Serit` Adım 1 (`Normal × 0.65`) hızıyla başlar; katılımcı `↑`/`↓` tuşlarıyla hızı uyarlamazsa zorlayıcı veya aşırı yavaş kalabilir.
 6. **Faz 1 arşivindeki kalan açıklar:** Kök dizindeki eski Faz 1 (`app.js`) prototipinde `localStorage` kalıcı görülen-metin kilidi ve alıştırma izolasyonunun son sertleştirmeleri yalnızca **Faz 2 (`eksantrik/app.js`)** tarafına uygulanmıştır; Faz 1 sadece arşiv/kanıt amaçlıdır.
 7. **Faz 2 istatistik betiği gerçek veriyle test edilmedi:** `eksantrik/analyze.py` şu an yalnızca Faz 1'in 10× CSV grafiği ve sözdizimiyle doğrulanmıştır; ilk gerçek Faz 2 CSV'si geldiğinde tekrar kontrol edilmelidir.
-8. **Metin uzunluğu / okunabilirlik ve şık dengesi eksikleri:** `M1–M8` kelime sayıları **82–93** arasında değişmektedir (tam eşit değildir), 24 sorunun doğru şık dağılımı `[6, 6, 8, 4]` şeklindedir ve hece/cümle karmaşıklığı (Ateşman/Çetinkaya-Uzun) indeksi henüz hesaplanıp eşitlenmemiştir.
+8. **Okunabilirlik indeksi eşitlemesi eksiktir:** `M1–M8` kelime sayıları (`95–98`) ve doğru şık dağılımı (`[6, 6, 6, 6]`) eşitlenmiştir; ancak hece/cümle karmaşıklığı (Ateşman/Çetinkaya-Uzun) indeksi henüz hesaplanıp eşitlenmemiştir.
 9. **Yapay zekâ destekli geliştirme notu:** Prototip kodlarının önemli bölümü yapay zekâ asistanı desteğiyle yazılmış ve canlı tarayıcı/kamera testleriyle revize edilmiştir; sunumda her teknik karar bizzat savunulmalıdır.
 10. **Kesinlikle kullanılmaması gereken doğrulanmamış iddialar:** Telefon VR'da 60 FPS, BlazeFace, C++/OpenCV, `<20 ms` uçtan uca gecikme, "saha testi / doğrulandı", "patentlenebilir", "içerik farkındalıklı motor", "200 milyonluk pazar".
 
@@ -103,7 +103,7 @@ skotom-okuma-deney/
     ├── faz1_kamera_kalibrasyon_10x.csv    # Gerçek 0/10 Faz 1 kamera ölçüm verisi
     ├── index.html, style.css, app.js      # 7 adımlı deney arayüzü & kilitler
     ├── renderer.js                        # 60 FPS Canvas2D (Statik/RSVP/Kayan Şerit)
-    ├── passages.js                        # P1–P2 + M1–M8 (82–93 kelime, 3×4 soru)
+    ├── passages.js                        # P1–P2 + M1–M8 (95–98 kelime, 3×4 dengeli soru)
     └── analyze.py                         # Faz 2 + Faz 1 grafik/istatistik betiği
 ```
 

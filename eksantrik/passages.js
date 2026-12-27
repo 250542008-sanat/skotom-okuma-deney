@@ -68,7 +68,8 @@ export const PASSAGES = [
       'Yapının kuzeye bakan üç kemerli penceresi güneş ışığını dengeli biçimde içeri aldığından kurutma rafları doğrudan bu duvara yerleştirildi. ' +
       'Atölyede üretilen kaseler, fırına verilmeden önce kırk sekiz saat boyunca nem oranı düşük arka odada bekletilir. ' +
       'Haftada iki gün düzenlenen açık çalışmalara katılan ziyaretçiler, kendi seçtikleri kil karışımıyla fincan şekillendirebilir; bu çalışmalarda sadece yerel kırmızı kil kullanılır. ' +
-      'Depoda saklanan eski ahşap tartı girişteki camlı bölmede sergilenmekte ve el yazılı tuzculuk defterleri her cumartesi saat on dörtte araştırmacılara gösterilmektedir.',
+      'Depoda saklanan eski ahşap tartı girişteki camlı bölmede sergilenmekte ve el yazılı tuzculuk defterleri her cumartesi saat on dörtte araştırmacılara gösterilmektedir. ' +
+      'Katılım önceden telefonla bildirilir.',
     questions: [
       {
         question: 'Metne göre kurutma rafları deponun hangi duvarına yerleştirilmiştir?',
@@ -106,7 +107,8 @@ export const PASSAGES = [
       'Raflarda toplam bin dört yüz kitap bulunuyor ve bunların yaklaşık üçte biri çocuk öykülerinden oluşuyor. ' +
       'Minibüste ayrıca on iki sesli kitap yer alıyor. ' +
       'Okurlar ödünç aldıkları eserleri on dört gün içinde herhangi bir duraktan geri bırakabiliyor. ' +
-      'Fırtına nedeniyle feribot seferleri iptal edildiğinde rota perşembeye erteleniyor ve duyuru sabah sekizde hoparlörden yapılıyor.',
+      'Fırtına nedeniyle feribot seferleri iptal edildiğinde rota perşembeye erteleniyor ve duyuru sabah sekizde hoparlörden yapılıyor. ' +
+      'Yaz aylarında seferler cuma günü yapılır.',
     questions: [
       {
         question: 'Metne göre gezici kütüphane aracı iskeleden hangi gün ve saatte hareket eder?',
@@ -139,7 +141,8 @@ export const PASSAGES = [
       'Ekipler, rüzgarın daha sakin olduğu sabah altıda çalışmaya başlayıp su seviyesi kırk santimetre düştüğünde temel taşlarını kontrol etti. ' +
       'İskelenin eski çam babaları sökülerek yerine daha dayanıklı meşe ağacından yeni babalar takıldı. ' +
       'Onarım boyunca küçük balıkçı sandalları batı ucundaki geçici ahşap rampaya yönlendirildi. ' +
-      'Açılış günü göl kıyısına kurulan panoda ise iskeleye ait dokuz eski siyah beyaz fotoğraf ziyaretçilere sergilendi.',
+      'Açılış günü göl kıyısına kurulan panoda ise iskeleye ait dokuz eski siyah beyaz fotoğraf ziyaretçilere sergilendi. ' +
+      'Kıyıdaki yürüyüş yolu da aynı hafta yenilenerek taş korkuluklar sağlamlaştırıldı.',
     questions: [
       {
         question: 'Metne göre iskelenin hangi kemerinin altına yeni bazalt bloklar yerleştirildi?',
@@ -172,7 +175,8 @@ export const PASSAGES = [
       'İnce pirinç dişliler söküldükten sonra kimyasal sıvı yerine az miktarda badem yağıyla temizleniyor. ' +
       'Tezgahın üstünde duran en eski duvar saati bin sekiz yüz seksen dört tarihini taşıyor. ' +
       'Atölyede çırak kabulü yalnızca eylül ayında başlıyor. ' +
-      'Dükkan salı günleri tamamen kapalı tutuluyor ve çarşamba sabahları saat onda sadece eski cep saatleri teslim alınıyor.',
+      'Dükkan salı günleri tamamen kapalı tutuluyor ve çarşamba sabahları saat onda sadece eski cep saatleri teslim alınıyor. ' +
+      'Teslim alınan saatlerin tamamı onarım öncesinde küçük etiketlerle numaralandırılır.',
     questions: [
       {
         question: 'Metne göre ince pirinç dişliler hangi malzemeyle temizlenmektedir?',
@@ -205,7 +209,8 @@ export const PASSAGES = [
       'Temizlenen su altı bölümüne nemden korunması için iki kat şeffaf koruyucu vernik sürülür ve kuruma süresi boyunca güneşlik açılır. ' +
       'Motorlardaki lastik contalar arıza beklenmeden üç yılda bir yenilenmektedir. ' +
       'İskelede kullanılan mavi vinç en fazla sekiz tonluk tekneleri güvenle kaldırabiliyor. ' +
-      'Kooperatifte bakım sırası kura çekilerek değil, her teknenin resmi liman kayıt numarasına göre baştan sona belirlenmektedir.',
+      'Kooperatifte bakım sırası kura çekilerek değil, her teknenin resmi liman kayıt numarasına göre baştan sona belirlenmektedir. ' +
+      'Çalışmalar sırasında güvenlik amacıyla iskele çevresi şeritle kapatılır ve boyanan her tekne gün sonunda listeye işlenir.',
     questions: [
       {
         question: 'Metne göre teknelerin su altı bölümüne kaç kat koruyucu vernik sürülür?',
@@ -214,8 +219,8 @@ export const PASSAGES = [
       },
       {
         question: 'İskeledeki mavi vinç en fazla kaç tonluk tekneleri kaldırabilmektedir?',
-        options: ['Beş ton', 'Altı ton', 'Sekiz ton', 'On iki ton'],
-        correctIndex: 2,
+        options: ['Beş ton', 'Altı ton', 'On iki ton', 'Sekiz ton'],
+        correctIndex: 3,
       },
       {
         question: 'Metne göre kooperatifte bakım sırası nasıl belirlenir?',
@@ -238,7 +243,8 @@ export const PASSAGES = [
       'Sarnıçlardan alınan kum örnekleri tarihlendirme analizi yapılması amacıyla üniversitedeki iki uzmana teslim edildi. ' +
       'Dışarıdan yağmur suyunu taşıyan giriş oluğu, yaprak dolmaması için delikli kireçtaşı bir plakayla örtüldü. ' +
       'Ekip, öğleden sonra artan yağmur riskine karşı tüm çalışmaları her gün saat on üçte tamamladı. ' +
-      'Çıkarılan temiz taşlar ise aynı hafta köy meydanındaki alçak duvarın onarımında yeniden kullanıldı.',
+      'Çıkarılan temiz taşlar ise aynı hafta köy meydanındaki alçak duvarın onarımında yeniden kullanıldı. ' +
+      'Temizlik öncesinde alanın çevresi fotoğraflanıp eski harita kayıtlarıyla tek tek karşılaştırıldı.',
     questions: [
       {
         question: 'Metne göre tabandaki tortu katmanı neden plastik küreklerle çıkarıldı?',
@@ -275,7 +281,8 @@ export const PASSAGES = [
       'Görevliler hava hızını ve yönünü günde dört kez, saat altı, on iki, on sekiz ve yirmi dörtte kurşun kalemle defterlere işlemiş. ' +
       'Kule çatısındaki bakır rüzgar gülü paslanmaması için her yıl iki kez bakım ekibi tarafından kontrol edilmiş. ' +
       'Arşiv kayıtlarına göre en güçlü rüzgar hamleleri kasım ayında ölçülmüş. ' +
-      'Yıpranan defter sayfaları temizlendikten sonra asitsiz gri karton kutulara yerleştirildi ve şehir kütüphanesinin ikinci katındaki serin depoya taşındı.',
+      'Yıpranan defter sayfaları temizlendikten sonra asitsiz gri karton kutulara yerleştirildi ve şehir kütüphanesinin ikinci katındaki serin depoya taşındı. ' +
+      'Her kutunun dışına yıl aralığı ve gözlemci adı siyah mürekkepli etiketle açıkça yazıldı.',
     questions: [
       {
         question: 'Metne göre görevliler rüzgar kayıtlarını defterlere hangi araçla işlemiştir?',
@@ -312,7 +319,8 @@ export const PASSAGES = [
       'İçeride her biri iki yüz kilogram ağırlığında üç adet koyu renkli volkanik taş yavaşça dönerek buğdayı eziyor. ' +
       'Unun aşırı ısınmaması ve kokusunun değişmemesi için çark hızı dakikada yirmi devrin üstüne çıkarılmıyor. ' +
       'Kepek eleme işlemi tozun yayılmaması amacıyla bez çuvalların sıralandığı yan bölmede yapılıyor. ' +
-      'Her cuma akşamı vardiya bittikten sonra makineler su değdirilmeden yalnızca kuru sert fırçayla temizleniyor ve kapı kilitlenmeden önce taş aralıkları gözden geçiriliyor.',
+      'Her cuma akşamı vardiya bittikten sonra makineler su değdirilmeden yalnızca kuru sert fırçayla temizleniyor ve kapı kilitlenmeden önce taş aralıkları gözden geçiriliyor. ' +
+      'Öğütülen unlar bez çuvallara doldurulup tartıldıktan sonra serin depodaki ahşap paletlere düzenli diziliyor.',
     questions: [
       {
         question: 'Metne göre değirmende her biri iki yüz kilogramlık kaç taş dönmektedir?',
@@ -321,8 +329,8 @@ export const PASSAGES = [
       },
       {
         question: 'Unun ısınmaması için çark hızı dakikada en fazla kaç devirde tutulur?',
-        options: ['On devir', 'On beş devir', 'Yirmi devir', 'Otuz beş devir'],
-        correctIndex: 2,
+        options: ['On devir', 'On beş devir', 'Otuz beş devir', 'Yirmi devir'],
+        correctIndex: 3,
       },
       {
         question: 'Cuma akşamları makineler nasıl temizlenmektedir?',
