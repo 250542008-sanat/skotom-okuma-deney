@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 analiz_cikti/
 *.tmp
+.beam_venv/
+DerivedData/
+*.xcresult

@@ -34,6 +34,7 @@ const el = {
   flowFreeBtn: document.getElementById('flowFreeBtn'),
   lockBadge: document.getElementById('lockBadge'),
 
+  beamToggleBtn: document.getElementById('beamToggleBtn'),
   cameraToggleBtn: document.getElementById('cameraToggleBtn'),
   calibrateBtn: document.getElementById('calibrateBtn'),
   mouseModeBtn: document.getElementById('mouseModeBtn'),
@@ -390,15 +391,18 @@ function updateControlStates() {
 
 function updateTrackingBadges() {
   const source = tracker.getTrackingSource();
+  const isRealGaze = source === 'Gaze' || source === 'Beam_Gaze';
   el.trackingBadge.textContent = `Takip: ${source}`;
-  el.trackingBadge.classList.toggle('badge-gaze', source === 'Gaze');
-  el.trackingBadge.classList.toggle('badge-mouse', source === 'Mouse');
+  el.trackingBadge.classList.toggle('badge-gaze', isRealGaze);
+  el.trackingBadge.classList.toggle('badge-mouse', !isRealGaze);
 
-  const mouseActive = tracker.mode === 'Mouse' || source === 'Mouse';
+  const mouseActive = tracker.mode === 'Mouse' || !isRealGaze;
   el.mouseModeBtn.classList.toggle('active', mouseActive);
 
+  el.beamToggleBtn.textContent = tracker.beamActive ? 'Beam Bağlantısını Kes' : 'Beam Bağlan';
   el.cameraToggleBtn.textContent = tracker.cameraActive ? 'Kamerayı Kapat' : 'Kamerayı Başlat';
-  el.calibrateBtn.disabled = !tracker.cameraActive;
+  el.calibrateBtn.disabled = !(tracker.cameraActive || tracker.beamActive);
+  el.calibrateBtn.textContent = tracker.beamActive ? '4 Nokta Doğrula (Beam)' : '9+4 Kalibrasyon';
   el.webcamPip.classList.toggle('hidden', !tracker.cameraActive);
 
   const stats = tracker.getValidationStats();
@@ -741,10 +745,11 @@ function recordCompletedTrial(compCorrect) {
   const { rawWpm, netWpm, accuracy } = computeMetrics(words, state.elapsedSec, state.errorCount);
   const cond = CONDITIONS[state.mode];
   const prlCode = state.mode === 3 ? PRL_DIRECTIONS[state.prlDir].code : 'Yok';
-  const tracking =
-    state.telemetry.startTrackingSource === 'Gaze' && tracker.getTrackingSource() === 'Gaze'
-      ? 'Gaze'
-      : 'Mouse';
+  const startSrc = state.telemetry.startTrackingSource;
+  const endSrc = tracker.getTrackingSource();
+  const isGazeSrc = (s) => s === 'Gaze' || s === 'Beam_Gaze';
+  const tracking = isGazeSrc(startSrc) && startSrc === endSrc ? endSrc : 'Mouse';
+  const isRealGaze = isGazeSrc(tracking);
 
   const scotomaRadiusPx = getCurrentScotomaRadiusPx();
   const valStats = tracker.getValidationStats()
@@ -760,7 +765,7 @@ function recordCompletedTrial(compCorrect) {
   if (state.reusedPassage) {
     gecerli = false;
     reason = 'Ayni_Metin_Tekrari';
-  } else if (tracking !== 'Gaze') {
+  } else if (!isRealGaze) {
     gecerli = false;
     reason = 'Fare_Modu';
   } else if (!valStats || !valStats.isValid) {
@@ -803,11 +808,11 @@ function recordCompletedTrial(compCorrect) {
     Takip: tracking,
     TakipOrani_pct: Number(uptimePct.toFixed(1)),
     MaksKopma_ms: maxLossMs,
-    OrtalamaGecikme_ms: tracking === 'Gaze' && latencyStats.meanMs !== null ? latencyStats.meanMs : '',
-    KalibrasyonHata_px: tracking === 'Gaze' && valStats ? valStats.errorPx : '',
-    KalibrasyonHata_pct: tracking === 'Gaze' && valStats ? valStats.errorPct : '',
-    HataSkotomOrani: tracking === 'Gaze' && valStats ? valStats.errorToRadiusRatio : '',
-    KalibrasyonGecerli: tracking === 'Gaze' && valStats ? valStats.isValid : false,
+    OrtalamaGecikme_ms: isRealGaze && latencyStats.meanMs !== null ? latencyStats.meanMs : '',
+    KalibrasyonHata_px: isRealGaze && valStats ? valStats.errorPx : '',
+    KalibrasyonHata_pct: isRealGaze && valStats ? valStats.errorPct : '',
+    HataSkotomOrani: isRealGaze && valStats ? valStats.errorToRadiusRatio : '',
+    KalibrasyonGecerli: isRealGaze && valStats ? valStats.isValid : false,
     Gecerli: gecerli,
     GecersizlikNedeni: reason,
   };
@@ -1003,8 +1008,9 @@ function logCalibrationAttempt(stats) {
 // Calibration & Validation Flow (coupled to scotoma radius)
 // ---------------------------------------------------------------------------
 async function startCalibrationFlow() {
-  if (!tracker.isCameraReady()) {
-    showToast('Önce kamerayı başlatın.');
+  const useBeam = tracker.beamActive && tracker.mode === 'Beam';
+  if (!useBeam && !tracker.isCameraReady()) {
+    showToast('Önce Beam\'e bağlanın veya kamerayı başlatın.');
     return;
   }
 
@@ -1019,7 +1025,7 @@ async function startCalibrationFlow() {
   const scotomaRadiusPx = getCurrentScotomaRadiusPx();
 
   try {
-    const stats = await tracker.runCalibrationAndValidation({
+    const callbacks = {
       scotomaRadiusPx,
       shouldCancel: () => state.calibCancelled,
       onPhaseChange: (phase, total) => {
@@ -1054,7 +1060,10 @@ async function startCalibrationFlow() {
           el.calibFaceWarning.classList.add('hidden');
         }
       },
-    });
+    };
+    const stats = useBeam
+      ? await tracker.runValidationOnly(callbacks)
+      : await tracker.runCalibrationAndValidation(callbacks);
 
     updateTrackingBadges();
 
@@ -1176,6 +1185,28 @@ function bindEvents() {
     resetTrialState();
   });
 
+  el.beamToggleBtn.addEventListener('click', async () => {
+    blurButton(el.beamToggleBtn);
+    if (tracker.beamActive) {
+      tracker.disconnectBeam();
+      updateTrackingBadges();
+      showToast('Beam bağlantısı kesildi.');
+      return;
+    }
+
+    el.beamToggleBtn.disabled = true;
+    el.beamToggleBtn.textContent = 'Bağlanıyor...';
+    try {
+      await tracker.connectBeam('http://127.0.0.1:8765/events');
+      showToast('Beam bağlandı! Şimdi "4 Nokta Doğrula (Beam)" düğmesine basın.', 3500);
+    } catch (err) {
+      showToast(`Beam bağlanamadı: ${err.message}`, 4200);
+    } finally {
+      el.beamToggleBtn.disabled = false;
+      updateTrackingBadges();
+    }
+  });
+
   el.cameraToggleBtn.addEventListener('click', async () => {
     blurButton(el.cameraToggleBtn);
     if (tracker.cameraActive) {
@@ -1200,7 +1231,10 @@ function bindEvents() {
 
   el.mouseModeBtn.addEventListener('click', () => {
     blurButton(el.mouseModeBtn);
-    if (tracker.mode === 'Mouse' && tracker.cameraActive && tracker.isCalibrated()) {
+    if (tracker.mode === 'Mouse' && tracker.beamActive) {
+      tracker.setMode('Beam');
+      showToast('Beam Göz Takibi (Beam_Gaze) moduna geçildi.');
+    } else if (tracker.mode === 'Mouse' && tracker.cameraActive && tracker.isCalibrated()) {
       tracker.setMode('Gaze');
       showToast('Göz Takibi (Gaze) moduna geçildi.');
     } else {
@@ -1415,7 +1449,9 @@ function tick(nowMs) {
     t.totalFrames += 1;
 
     const frameValid =
-      frameStatus.trackingSource === 'Gaze' && frameStatus.faceDetected && !frameStatus.isBlinking;
+      (frameStatus.trackingSource === 'Gaze' || frameStatus.trackingSource === 'Beam_Gaze') &&
+      frameStatus.faceDetected &&
+      !frameStatus.isBlinking;
 
     if (frameValid) {
       t.validFrames += 1;

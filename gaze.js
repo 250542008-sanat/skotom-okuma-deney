@@ -396,23 +396,134 @@ export class GazeTracker {
     this.latencySamples = [];
 
     this.validationStats = null;
+
+    // Beam Eye Tracker SDK SSE bridge state
+    this.beamSource = null;
+    this.beamActive = false;
+    this.beamValid = false;
+    this.beamConfidence = 0;
+    this.beamLastMsgMs = 0;
+    this.beamLatencyMs = null;
+    this.beamFilter = new OneEuroFilter({ minCutoff: 1.6, beta: 2.8, dCutoff: 1.0 });
+    this.beamGaze = { x: 0.5, y: 0.5 };
+  }
+
+  connectBeam(url = 'http://127.0.0.1:8765/events', onStateChange = null) {
+    this.disconnectBeam();
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const es = new EventSource(url);
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          es.close();
+          reject(new Error('Beam köprüsüne (127.0.0.1:8765) bağlanılamadı.'));
+        }
+      }, 4000);
+
+      es.onmessage = (evt) => {
+        let data;
+        try {
+          data = JSON.parse(evt.data);
+        } catch {
+          return;
+        }
+        const nowMs = performance.now();
+        if (this.beamLastMsgMs > 0) {
+          const dt = nowMs - this.beamLastMsgMs;
+          this.beamLatencyMs = this.beamLatencyMs === null ? dt : 0.9 * this.beamLatencyMs + 0.1 * dt;
+        }
+        this.beamLastMsgMs = nowMs;
+        this.beamValid = !!data.valid;
+        this.beamConfidence = Number(data.confidence) || 0;
+
+        if (this.beamValid) {
+          // Convert macOS unified logical screen coords to browser viewport [0..1]
+          const topChrome = Math.max(0, (window.outerHeight || window.innerHeight) - window.innerHeight);
+          const vpX = (Number(data.x) - (window.screenX || 0)) / Math.max(window.innerWidth, 1);
+          const vpY = (Number(data.y) - ((window.screenY || 0) + topChrome)) / Math.max(window.innerHeight, 1);
+          const cx = clamp(vpX, 0, 1);
+          const cy = clamp(vpY, 0, 1);
+          const sm = this.beamFilter.filter(cx, cy, nowMs / 1000);
+          this.beamGaze.x = clamp(sm.x, 0, 1);
+          this.beamGaze.y = clamp(sm.y, 0, 1);
+          this.faceDetected = true;
+          this.isBlinking = false;
+        } else if (this.beamActive) {
+          this.faceDetected = false;
+        }
+
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          this.beamSource = es;
+          this.beamActive = true;
+          this.mode = 'Beam';
+          this.beamFilter.reset();
+          if (onStateChange) onStateChange(true);
+          resolve(data);
+        }
+      };
+
+      es.onerror = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          es.close();
+          reject(new Error('Beam köprüsü kapalı veya erişilemiyor.'));
+        } else if (this.beamActive) {
+          this.beamValid = false;
+          this.faceDetected = false;
+        }
+      };
+    });
+  }
+
+  disconnectBeam() {
+    if (this.beamSource) {
+      this.beamSource.close();
+      this.beamSource = null;
+    }
+    this.beamActive = false;
+    this.beamValid = false;
+    this.beamConfidence = 0;
+    this.beamLatencyMs = null;
+    if (this.mode === 'Beam') {
+      this.mode = this.cameraActive && this.calibrated ? 'Gaze' : 'Mouse';
+    }
   }
 
   getTrackingSource() {
+    if (this.mode === 'Beam' && this.beamActive) return 'Beam_Gaze';
     return this.mode === 'Gaze' && this.cameraActive && this.calibrated ? 'Gaze' : 'Mouse';
   }
 
   getFrameStatus() {
+    const src = this.getTrackingSource();
+    if (src === 'Beam_Gaze') {
+      const fresh = performance.now() - this.beamLastMsgMs < 400;
+      return {
+        cameraActive: true,
+        faceDetected: this.beamValid && fresh,
+        isBlinking: false,
+        trackingSource: 'Beam_Gaze',
+        calibrated: true,
+      };
+    }
     return {
       cameraActive: this.cameraActive,
       faceDetected: this.faceDetected,
       isBlinking: this.isBlinking,
-      trackingSource: this.getTrackingSource(),
+      trackingSource: src,
       calibrated: this.isCalibrated(),
     };
   }
 
   getLatencyStats() {
+    if (this.mode === 'Beam' && this.beamActive && this.beamLatencyMs !== null) {
+      const v = Number(this.beamLatencyMs.toFixed(1));
+      return { meanMs: v, p95Ms: v, sampleCount: 1 };
+    }
     const n = this.latencySamples.length;
     if (n === 0) return { meanMs: null, p95Ms: null, sampleCount: 0 };
     const sum = this.latencySamples.reduce((a, b) => a + b, 0);
@@ -455,7 +566,10 @@ export class GazeTracker {
   }
 
   setMode(mode) {
-    if (mode === 'Gaze' && this.cameraActive) {
+    if (mode === 'Beam' && this.beamActive) {
+      this.mode = 'Beam';
+      this.beamFilter.reset();
+    } else if (mode === 'Gaze' && this.cameraActive) {
       this.mode = 'Gaze';
       this.filter.reset();
     } else {
@@ -603,7 +717,11 @@ export class GazeTracker {
   }
 
   getViewportGaze() {
-    if (this.getTrackingSource() === 'Gaze') {
+    const src = this.getTrackingSource();
+    if (src === 'Beam_Gaze') {
+      return this.beamGaze;
+    }
+    if (src === 'Gaze') {
       return this.filteredGaze;
     }
     return this.mouseGaze;
@@ -823,6 +941,97 @@ export class GazeTracker {
       if (!completed) {
         restoreSnapshot();
       }
+      this.calibrating = false;
+    }
+  }
+
+  async runValidationOnly({
+    onPhaseChange,
+    onTargetMove,
+    onProgress,
+    onFaceWarning,
+    shouldCancel,
+    scotomaRadiusPx = 90,
+  }) {
+    if (!this.beamActive) {
+      throw new Error('Önce Beam köprüsüne bağlanın.');
+    }
+    if (this.calibrating) return null;
+
+    const cancelled = () => (shouldCancel ? shouldCancel() : false);
+    this.calibrating = true;
+
+    try {
+      if (onPhaseChange) onPhaseChange('validation', VALIDATION_POINTS.length);
+      const vw = Math.max(window.innerWidth, 1);
+      const vh = Math.max(window.innerHeight, 1);
+      const diag = Math.hypot(vw, vh);
+      const pointErrors = [];
+
+      for (let i = 0; i < VALIDATION_POINTS.length; i++) {
+        if (cancelled()) return null;
+        const pt = VALIDATION_POINTS[i];
+        if (onTargetMove) onTargetMove(pt.x, pt.y, i + 1, VALIDATION_POINTS.length, 'validation');
+        if (onProgress) onProgress(0, i + 1, VALIDATION_POINTS.length, 'validation');
+
+        if (await sleepCancellable(500, cancelled)) return null;
+
+        const targetSamples = 20;
+        const preds = [];
+        const start = performance.now();
+
+        while (preds.length < targetSamples && performance.now() - start < 3200) {
+          if (cancelled()) return null;
+          if (this.beamValid) {
+            if (onFaceWarning) onFaceWarning('');
+            preds.push({ x: clamp(this.beamGaze.x, 0, 1), y: clamp(this.beamGaze.y, 0, 1) });
+            if (onProgress) {
+              onProgress(preds.length / targetSamples, i + 1, VALIDATION_POINTS.length, 'validation');
+            }
+            if (await sleepCancellable(25, cancelled)) return null;
+          } else {
+            if (onFaceWarning) onFaceWarning('Beam göz algılamıyor — kameraya bakın');
+            if (await sleepCancellable(35, cancelled)) return null;
+          }
+        }
+
+        if (preds.length < 4) {
+          throw new Error(`${i + 1}. doğrulama noktasında Beam verisi alınamadı.`);
+        }
+
+        const predX = median(preds.map((p) => p.x));
+        const predY = median(preds.map((p) => p.y));
+        const errPx = Math.hypot((predX - pt.x) * vw, (predY - pt.y) * vh);
+        const errPct = (errPx / diag) * 100;
+        pointErrors.push({ target: pt, predicted: { x: predX, y: predY }, errorPx: errPx, errorPct: errPct });
+      }
+
+      if (onFaceWarning) onFaceWarning('');
+
+      const meanErrorPx = pointErrors.reduce((acc, p) => acc + p.errorPx, 0) / pointErrors.length;
+      const meanErrorPct = (meanErrorPx / diag) * 100;
+      const safeRadiusPx = Math.max(Number(scotomaRadiusPx) || 90, 1);
+      const maxAllowedPx = safeRadiusPx * CALIBRATION_RATIO_LIMIT;
+      const errorToRadiusRatio = meanErrorPx / safeRadiusPx;
+      const isValid = meanErrorPx <= maxAllowedPx;
+
+      this.validationStats = {
+        errorPx: Number(meanErrorPx.toFixed(1)),
+        errorPct: Number(meanErrorPct.toFixed(2)),
+        scotomaRadiusPx: Number(safeRadiusPx.toFixed(1)),
+        maxAllowedPx: Number(maxAllowedPx.toFixed(1)),
+        errorToRadiusRatio: Number(errorToRadiusRatio.toFixed(3)),
+        isValid,
+        needsRecalibration: !isValid,
+        delegate: 'Beam_SDK',
+        meanLatencyMs: this.getLatencyStats().meanMs,
+        viewportDiagPx: Number(diag.toFixed(0)),
+        points: pointErrors,
+        timestamp: new Date().toISOString(),
+      };
+
+      return this.validationStats;
+    } finally {
       this.calibrating = false;
     }
   }

@@ -2,7 +2,7 @@
 
 Bu depo, merkezi görme kaybı (skotom / makula dejenerasyonu simülasyonu) için geliştirilen **iki aşamalı** web tabanlı okuma araştırması prototipini, **olumsuz fizibilite ölçüm verisini** ve **bilinen tüm eksikleri/açıkları** hiçbir abartı olmadan şeffaf biçimde içerir.
 
-> **Önemli Uyarı:** Bu proje klinik bir tıbbi cihaz değildir ve hiçbir gerçek hasta üzerinde test edilmemiştir. Depoda şu an **yalnızca Faz 1'in 10 denemelik web kamerası kalibrasyon verisi** bulunmaktadır; **Faz 2 için henüz katılımcı okuma verisi (N = 0)** toplanmamıştır.
+> **Önemli Uyarı:** Bu proje klinik bir tıbbi cihaz değildir ve hiçbir gerçek hasta üzerinde test edilmemiştir. Depoda şu an **Faz 1'e ait 20 adet gerçek kalibrasyon ölçümü** (10× MediaPipe RGB + 10× ticari Eyeware Beam SDK) bulunmaktadır; **Faz 2 için henüz katılımcı okuma verisi (N = 0)** toplanmamıştır.
 
 ---
 
@@ -11,7 +11,7 @@ Bu depo, merkezi görme kaybı (skotom / makula dejenerasyonu simülasyonu) içi
 | Aşama | Yaklaşım | Sonuç / Neden Bırakıldı? |
 | :--- | :--- | :--- |
 | **Ön Deneme (Terk Edildi)** | Pasif telefon VR kutusu (Piranha 5502 + iPhone 13) + sabit ekran bükme | Ucuz VR merceği düşük açısal çözünürlük (~14 PPD) sınırı; sabit yapay kör nokta göz hareketini izlemediği için deneysel geçersizlik; radyal kemer bükmenin harfleri parçalaması. |
-| **Faz 1 (Arşiv & Ölçümle Elendi)** | Sabit PC/MacBook ekranında RGB web kamerası (MediaPipe `FaceLandmarker`) ile göz takipli skotom + 1:1 satır/kelime açma (`/`) | Hız yeterliydi (`14.8 ms`, `60 FPS`), ancak doğrulama hatası skotom yarıçapına göre çok yüksekti: **10 denemede `0/10` geçti** (ortalama `253.7 ± 171.1 px`, medyan `214.8 px`, kabul sınırı `≤ 57.1 px`). |
+| **Faz 1 (Arşiv & Ölçümle Elendi)** | Sabit PC/MacBook ekranında RGB göz takibi: MediaPipe `FaceLandmarker` + ticari Eyeware Beam SDK 2.3.0 (`/`) | Hız yeterliydi (`14.8–19.6 ms`, `60 FPS`), ancak doğrulama hatası her iki motorda da skotom yarıçapına göre çok yüksekti: **MediaPipe `0/10`** (`253.7 ± 171.1 px`), **Beam SDK `0/10`** (`290.0 ± 77.8 px`). |
 | **Faz 2 (Güncel Aktif Platform)** | Göz takibi gerektirmeyen **Sabit Fiksasyonlu Eksantrik (`5°` PRL) Okuma Karşılaştırma Platformu** (`/eksantrik/`) | `0 px` takip hatası; ek donanım olmadan `Statik`, `RSVP` ve `Yatay Kayan Şerit` yöntemlerini okuma hızı ve metin içi anlamayla karşılaştırmaya hazır. **Henüz katılımcı verisi toplanmadı.** |
 
 ---
@@ -24,19 +24,21 @@ Kök dizindeki (`index.html`, `gaze.js`, `shader.js`, `app.js`, `passages.js`, `
   - *Düzeltilen kritik hata:* İlk sürümlerde `468`/`473` iris indeksleri ters eşleşmiş ve 18 değişkenli model 9 noktada aşırı uyum yapıyordu. Bu iki hata düzeltildikten sonra aşağıdaki temiz 10× test alındı.
 - **Görüntü işleme (`shader.js`):** İlk kemer bükme (pixel warping) yaklaşımı harfleri dalgalandırıp sildiği için tamamen kaldırıldı; 2× supersampled doku atlası üzerinde **1:1 rijit satır (`Üst`/`Alt`) ve kelime (`Sol`/`Sağ`) açma** ile `2.0x` büyütece geçildi.
 
-### Gerçek 10× Kalibrasyon Test Sonucu
-Kaynak dosya: [`eksantrik/faz1_kamera_kalibrasyon_10x.csv`](eksantrik/faz1_kamera_kalibrasyon_10x.csv)  
-Koşullar: `1470 × 835`, GPU delegate, `Skotom R = 87.9 px` (`%13`), kabul sınırı `≤ 57.1 px` (`0.65 × R`), her denemede otur-kalk tekrarıyla seçilmemiş 10 ardışık deneme.
+### Gerçek 20× Kalibrasyon Test Sonucu (Açık Kod vs. Ticari SDK)
+Kaynak dosyalar:
+- MediaPipe RGB: [`eksantrik/faz1_kamera_kalibrasyon_10x.csv`](eksantrik/faz1_kamera_kalibrasyon_10x.csv)
+- Eyeware Beam SDK 2.3.0: [`eksantrik/faz1_beam_kalibrasyon_10x.csv`](eksantrik/faz1_beam_kalibrasyon_10x.csv) (`beam_bridge.py` yerel SSE köprüsüyle)
 
-| Metrik | Ölçülen Değer |
-| :--- | ---: |
-| **Eşiği geçen deneme** | **`0 / 10`** |
-| **Ortalama hata (± SS)** | **`253.7 ± 171.1 px`** (`2.89× R`) |
-| **Medyan hata** | **`214.8 px`** (`2.44× R`) |
-| **En düşük / En yüksek hata** | **`66.9 px`** (#8, `0.76× R`) / **`561.9 px`** (#4, `6.39× R`) |
-| **Ortalama çıkarım gecikmesi** | **`14.8 ms`** (`13.5–16.4 ms`) |
+Koşullar: `1470 × 835`, kabul eşiği `≤ 0.65 × R`, her denemede otur-kalk tekrarıyla seçilmemiş 10'ar ardışık deneme.
 
-**Neden elendi?** Çıkarım hızı sorun değildir (`14.8 ms`, `60 FPS`). Sorun optiktir: standart RGB web kamerasında iris ekranın bir ucundan diğerine sadece birkaç kamera pikseli oynar ve küçük oturma/baş kaymaları `100–500 px` sapmaya yol açar.
+| Sistem | Kamera / Akış | Eşik (`≤%65 R`) | Geçme | Ort. Hata (± SS) | Medyan Hata | En İyi / En Kötü | Gecikme |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **MediaPipe + Ridge** | MacBook RGB (480p@30, GPU) | `≤ 57.1 px` | **`0 / 10`** | **`253.7 ± 171.1 px`** | **`214.8 px`** | `66.9 / 561.9 px` | `14.8 ms` |
+| **Eyeware Beam SDK 2.3.0** | iPhone Continuity RGB (720p@60) | `≤ 54.3 px` | **`0 / 10`** | **`290.0 ± 77.8 px`** | **`263.2 px`** | `193.9 / 463.3 px` | `19.6 ms` |
+
+*Not:* Beam SDK'nın `ScreenGeometry` aralığı (`0..1469 × 0..955`) doğrudan sorgulanıp koordinat/ölçek hatası olmadığı doğrulandı. macOS Continuity Camera, iPhone'un kızılötesi TrueDepth sensörünü değil arka RGB kamerasını aktardığı için ticari bir motor bile aynı fiziksel duvara (`200–300 px`) çarptı.
+
+**Neden elendi?** Çıkarım hızı sorun değildir (`14.8–19.6 ms`, `60 FPS`). Sorun optiktir: standart RGB kamerada iris ekranın bir ucundan diğerine sadece birkaç kamera pikseli oynar ve küçük oturma/baş kaymaları `100–500 px` sapmaya yol açar.
 
 ### Neden IR Göz Takip Cihazına Geçilmedi?
 | Cihaz | Hassasiyet / Hız | Yaklaşık Fiyat | macOS | Veri / Araştırma Lisansı |
